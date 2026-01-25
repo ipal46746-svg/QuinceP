@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Native 视频动画 - 1080x1920</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #111827;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 20px;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: #1f2937;
+      padding: 12px 24px;
+      border-radius: 9999px;
+      margin-bottom: 16px;
+    }
+    .btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s;
+    }
+    .btn:hover { transform: scale(1.05); }
+    .btn-play {
+      background: linear-gradient(135deg, #a855f7, #ec4899);
+      color: white;
+    }
+    .btn-reset {
+      background: #374151;
+      color: #9ca3af;
+    }
+    .timer {
+      color: white;
+      font-family: monospace;
+      font-size: 14px;
+      min-width: 100px;
+    }
+    .scene-indicator {
+      color: #9ca3af;
+      font-size: 14px;
+    }
+    .progress-bar {
+      width: 100%;
+      max-width: 400px;
+      height: 8px;
+      background: #1f2937;
+      border-radius: 9999px;
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #a855f7, #ec4899, #f97316);
+      width: 0%;
+      transition: width 0.1s;
+    }
+    .video-container {
+      width: 360px;
+      height: 640px;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }
+    .info {
+      margin-top: 24px;
+      color: #9ca3af;
+      font-size: 14px;
+      text-align: center;
+    }
+    svg text {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div class="controls">
+    <button class="btn btn-play" id="playBtn" onclick="togglePlay()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+        <path id="playIcon" d="M8 5v14l11-7z"/>
+      </svg>
+    </button>
+    <button class="btn btn-reset" onclick="reset()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M1 4v6h6M23 20v-6h-6"/>
+        <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/>
+      </svg>
+    </button>
+    <div class="timer" id="timer">0.0s / 35s</div>
+    <div class="scene-indicator" id="sceneIndicator">场景 1</div>
+  </div>
+
+  <div class="progress-bar">
+    <div class="progress-fill" id="progressFill"></div>
+  </div>
+
+  <div class="video-container">
+    <svg id="canvas" viewBox="0 0 1080 1920" width="100%" height="100%">
+      <defs>
+        <linearGradient id="titleGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ff6b6b"/>
+          <stop offset="50%" stop-color="#feca57"/>
+          <stop offset="100%" stop-color="#ff9ff3"/>
+        </linearGradient>
+        <linearGradient id="radarGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#667eea"/>
+          <stop offset="100%" stop-color="#764ba2"/>
+        </linearGradient>
+        <linearGradient id="curveGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#00d9ff"/>
+          <stop offset="50%" stop-color="#9c27b0"/>
+          <stop offset="100%" stop-color="#ff4081"/>
+        </linearGradient>
+        <linearGradient id="legacyGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#4a5568"/>
+          <stop offset="100%" stop-color="#2d3748"/>
+        </linearGradient>
+        <linearGradient id="nativeGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#667eea"/>
+          <stop offset="100%" stop-color="#764ba2"/>
+        </linearGradient>
+        <linearGradient id="bgGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#0f0f23"/>
+          <stop offset="50%" stop-color="#1a1a2e"/>
+          <stop offset="100%" stop-color="#16213e"/>
+        </linearGradient>
+        <filter id="glow">
+          <feGaussianBlur stdDeviation="4" result="coloredBlur"/>
+          <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <filter id="strongGlow">
+          <feGaussianBlur stdDeviation="8" result="coloredBlur"/>
+          <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <rect width="1080" height="1920" fill="url(#bgGradient)"/>
+      <g id="scene1"></g>
+      <g id="scene2"></g>
+      <g id="scene3"></g>
+      <g id="scene4"></g>
+    </svg>
+  </div>
+
+  <div class="info">
+    <p>分辨率: 1080 x 1920 (竖屏) | 时长: 35秒</p>
+    <p style="margin-top: 8px;">提示: 使用浏览器录屏工具或 OBS 录制此动画导出为视频</p>
+  </div>
+
+  <script>
+    const TOTAL_DURATION = 35;
+    const SCENES = {
+      1: { start: 0, end: 3 },
+      2: { start: 3, end: 12 },
+      3: { start: 12, end: 25 },
+      4: { start: 25, end: 35 }
+    };
+    const PILLARS = [
+      { name: '记忆', angle: -90 },
+      { name: '生成', angle: -18 },
+      { name: 'Agent', angle: 54 },
+      { name: '多模态', angle: 126 },
+      { name: '自适应', angle: 198 }
+    ];
+    const MARKET_DATA = [
+      { year: 2020, value: 5 },
+      { year: 2021, value: 8 },
+      { year: 2022, value: 15 },
+      { year: 2023, value: 35 },
+      { year: 2024, value: 80 },
+      { year: 2025, value: 150 },
+      { year: 2026, value: 280 }
+    ];
+
+    let currentTime = 0;
+    let isPlaying = false;
+    let animationId = null;
+    let startTimestamp = null;
+
+    function togglePlay() {
+      if (isPlaying) {
+        pause();
+      } else {
+        play();
+      }
+    }
+
+    function play() {
+      if (currentTime >= TOTAL_DURATION) {
+        currentTime = 0;
+        startTimestamp = null;
+      }
+      isPlaying = true;
+      updatePlayButton();
+      animationId = requestAnimationFrame(animate);
+    }
+
+    function pause() {
+      isPlaying = false;
+      updatePlayButton();
+      if (animationId) cancelAnimationFrame(animationId);
+      startTimestamp = null;
+    }
+
+    function reset() {
+      pause();
+      currentTime = 0;
+      render();
+    }
+
+    function updatePlayButton() {
+      const icon = document.getElementById('playIcon');
+      icon.setAttribute('d', isPlaying ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M8 5v14l11-7z');
+    }
+
+    function animate(timestamp) {
+      if (!startTimestamp) startTimestamp = timestamp - (currentTime * 1000);
+      currentTime = Math.min((timestamp - startTimestamp) / 1000, TOTAL_DURATION);
+      render();
+      if (currentTime < TOTAL_DURATION) {
+        animationId = requestAnimationFrame(animate);
+      } else {
+        isPlaying = false;
+        updatePlayButton();
+      }
+    }
+
+    function getCurrentScene() {
+      if (currentTime < 3) return 1;
+      if (currentTime < 12) return 2;
+      if (currentTime < 25) return 3;
+      return 4;
+    }
+
+    function getSceneProgress(sceneNum) {
+      const scene = SCENES[sceneNum];
+      if (currentTime < scene.start) return 0;
+      if (currentTime > scene.end) return 1;
+      return (currentTime - scene.start) / (scene.end - scene.start);
+    }
+
+    function render() {
+      document.getElementById('timer').textContent = `${currentTime.toFixed(1)}s / ${TOTAL_DURATION}s`;
+      document.getElementById('progressFill').style.width = `${(currentTime / TOTAL_DURATION) * 100}%`;
+      document.getElementById('sceneIndicator').textContent = `场景 ${getCurrentScene()}`;
+
+      // Clear all scenes
+      for (let i = 1; i <= 4; i++) {
+        document.getElementById(`scene${i}`).innerHTML = '';
+      }
+
+      const scene = getCurrentScene();
+      const progress = getSceneProgress(scene);
+
+      if (scene === 1) renderScene1(progress);
+      else if (scene === 2) renderScene2(progress);
+      else if (scene === 3) renderScene3(progress);
+      else renderScene4(progress);
+    }
+
+    function renderScene1(progress) {
+      const g = document.getElementById('scene1');
+      const titleOpacity = Math.min(1, progress * 3);
+      const titleScale = 0.8 + Math.min(0.2, progress * 0.6);
+      const subtitleOpacity = Math.max(0, (progress - 0.3) * 2);
+      const subtitleY = 1100 + Math.max(0, (1 - progress * 2) * 50);
+      const shakeX = progress > 0.5 && progress < 0.7 ? Math.sin(progress * 50) * 5 : 0;
+
+      // Particles
+      let particles = '';
+      for (let i = 0; i < 20; i++) {
+        const x = 100 + (i * 47) % 880;
+        const y = 200 + (i * 89) % 1500;
+        const delay = i * 0.1;
+        const pp = Math.max(0, progress - delay);
+        const opacity = Math.sin(pp * Math.PI) * 0.5;
+        particles += `<circle cx="${x}" cy="${y - pp * 100}" r="${3 + (i % 3)}" fill="#feca57" opacity="${opacity}"/>`;
+      }
+
+      g.innerHTML = `
+        ${particles}
+        <g transform="translate(${540 + shakeX}, 850) scale(${titleScale})">
+          <text x="0" y="0" text-anchor="middle" fill="url(#titleGradient)" font-size="120" font-weight="bold" opacity="${titleOpacity}" filter="url(#strongGlow)">别再被忽悠了！</text>
+        </g>
+        <text x="540" y="${subtitleY}" text-anchor="middle" fill="#ffffff" font-size="48" opacity="${subtitleOpacity}">给旧软件加个 Chatbot</text>
+        <text x="540" y="${subtitleY + 70}" text-anchor="middle" fill="#ff6b6b" font-size="56" font-weight="bold" opacity="${subtitleOpacity}" filter="url(#glow)">不叫 AI Native！</text>
+        <line x1="${200 - progress * 200}" y1="750" x2="400" y2="750" stroke="#feca57" stroke-width="4" opacity="${titleOpacity * 0.6}"/>
+        <line x1="680" y1="750" x2="${880 + progress * 200}" y2="750" stroke="#feca57" stroke-width="4" opacity="${titleOpacity * 0.6}"/>
+      `;
+    }
+
+    function renderScene2(progress) {
+      const g = document.getElementById('scene2');
+      const fadeIn = Math.min(1, progress * 3);
+      const leftSlide = Math.min(1, progress * 2);
+      const rightSlide = Math.min(1, Math.max(0, progress - 0.2) * 2);
+      const arrowProgress = Math.max(0, Math.min(1, (progress - 0.5) * 3));
+      const vsOpacity = Math.min(1, Math.max(0, (progress - 0.3) * 3));
+
+      g.innerHTML = `
+        <text x="540" y="200" text-anchor="middle" fill="#ffffff" font-size="72" font-weight="bold" opacity="${fadeIn}">两种模式对比</text>
+
+        <!-- Left - Legacy -->
+        <g transform="translate(${-300 + leftSlide * 300}, 0)" opacity="${leftSlide}">
+          <rect x="80" y="350" width="400" height="900" rx="30" fill="url(#legacyGradient)" stroke="#4a5568" stroke-width="3"/>
+          <rect x="180" y="420" width="200" height="150" rx="10" fill="#1a202c" stroke="#4a5568" stroke-width="2"/>
+          <rect x="200" y="440" width="60" height="8" rx="4" fill="#4a5568"/>
+          <rect x="200" y="460" width="100" height="8" rx="4" fill="#4a5568"/>
+          <rect x="200" y="490" width="160" height="40" rx="5" fill="#2d3748" stroke="#4a5568"/>
+          <rect x="200" y="540" width="160" height="40" rx="5" fill="#2d3748" stroke="#4a5568"/>
+          <text x="280" y="680" text-anchor="middle" fill="#ff6b6b" font-size="64" font-weight="bold">指令型</text>
+          <text x="120" y="780" fill="#a0aec0" font-size="36">• 固定菜单</text>
+          <text x="120" y="840" fill="#a0aec0" font-size="36">• 预设流程</text>
+          <text x="120" y="900" fill="#a0aec0" font-size="36">• 手动操作</text>
+          <text x="120" y="960" fill="#a0aec0" font-size="36">• 单一界面</text>
+          <circle cx="280" cy="1140" r="50" fill="#e53e3e" opacity="0.2"/>
+          <text x="280" y="1160" text-anchor="middle" fill="#e53e3e" font-size="72" font-weight="bold">✗</text>
+        </g>
+
+        <!-- VS -->
+        <text x="540" y="850" text-anchor="middle" fill="#feca57" font-size="80" font-weight="bold" opacity="${vsOpacity}" filter="url(#glow)">VS</text>
+
+        <!-- Right - Native -->
+        <g transform="translate(${300 - rightSlide * 300}, 0)" opacity="${rightSlide}">
+          <rect x="600" y="350" width="400" height="900" rx="30" fill="url(#nativeGradient)" stroke="#667eea" stroke-width="3"/>
+          <rect x="700" y="420" width="200" height="150" rx="10" fill="#1a1a3e" stroke="#667eea" stroke-width="2"/>
+          <circle cx="740" cy="460" r="20" fill="#667eea" opacity="0.7"/>
+          <rect x="780" y="445" width="100" height="10" rx="5" fill="#9c27b0"/>
+          <rect x="780" y="465" width="60" height="8" rx="4" fill="#764ba2"/>
+          <circle cx="860" cy="540" r="15" fill="#ff4081" opacity="0.6"/>
+          <text x="800" y="680" text-anchor="middle" fill="#00d9ff" font-size="64" font-weight="bold" filter="url(#glow)">意图型</text>
+          <text x="640" y="780" fill="#e2e8f0" font-size="36">• 自然对话</text>
+          <text x="640" y="840" fill="#e2e8f0" font-size="36">• 智能生成</text>
+          <text x="640" y="900" fill="#e2e8f0" font-size="36">• 自主执行</text>
+          <text x="640" y="960" fill="#e2e8f0" font-size="36">• 动态界面</text>
+          <circle cx="800" cy="1140" r="50" fill="#48bb78" opacity="0.2"/>
+          <text x="800" y="1160" text-anchor="middle" fill="#48bb78" font-size="72" font-weight="bold">✓</text>
+        </g>
+
+        <!-- Arrow -->
+        <g opacity="${arrowProgress}">
+          <line x1="${380 + arrowProgress * 50}" y1="1400" x2="${580 + arrowProgress * 100}" y2="1400" stroke="#feca57" stroke-width="8" filter="url(#glow)"/>
+          <polygon points="${590 + arrowProgress * 100},1400 ${570 + arrowProgress * 100},1385 ${570 + arrowProgress * 100},1415" fill="#feca57"/>
+          <text x="540" y="1500" text-anchor="middle" fill="#feca57" font-size="44" opacity="${arrowProgress}">转型方向</text>
+        </g>
+
+        <text x="540" y="1750" text-anchor="middle" fill="#a0aec0" font-size="40" opacity="${Math.max(0, (progress - 0.7) * 3)}">从"告诉系统怎么做"到"告诉系统想要什么"</text>
+      `;
+    }
+
+    function renderScene3(progress) {
+      const g = document.getElementById('scene3');
+      const centerX = 540, centerY = 900, maxRadius = 350;
+      const titleOpacity = Math.min(1, progress * 4);
+      const gridOpacity = Math.min(1, progress * 3);
+      const radarProgress = Math.min(1, Math.max(0, (progress - 0.1) * 1.5));
+      const labelProgress = Math.min(1, Math.max(0, (progress - 0.3) * 2));
+      const pulsePhase = progress * 10;
+
+      // Grid
+      let grid = '';
+      [0.25, 0.5, 0.75, 1].forEach((scale, i) => {
+        grid += `<circle cx="${centerX}" cy="${centerY}" r="${maxRadius * scale}" fill="none" stroke="#4a5568" stroke-width="1" stroke-dasharray="5,5" opacity="${gridOpacity * 0.5}"/>`;
+      });
+
+      // Grid lines and radar points
+      let lines = '', points = '', labels = '';
+      const radarPts = [];
+      PILLARS.forEach((pillar, i) => {
+        const angle = (pillar.angle * Math.PI) / 180;
+        const targetRadius = maxRadius * (0.7 + (i % 2) * 0.2);
+        const currentRadius = targetRadius * radarProgress;
+        const x = centerX + Math.cos(angle) * currentRadius;
+        const y = centerY + Math.sin(angle) * currentRadius;
+        const labelX = centerX + Math.cos(angle) * (maxRadius + 80);
+        const labelY = centerY + Math.sin(angle) * (maxRadius + 80);
+        radarPts.push({ x, y });
+
+        lines += `<line x1="${centerX}" y1="${centerY}" x2="${centerX + Math.cos(angle) * maxRadius}" y2="${centerY + Math.sin(angle) * maxRadius}" stroke="#4a5568" stroke-width="1" opacity="${gridOpacity * 0.5}"/>`;
+        points += `<circle cx="${x}" cy="${y}" r="${12 + Math.sin(pulsePhase + i) * 4}" fill="#667eea" filter="url(#glow)"/><circle cx="${x}" cy="${y}" r="6" fill="#ffffff"/>`;
+        labels += `<text x="${labelX}" y="${labelY}" text-anchor="middle" fill="#ffffff" font-size="48" font-weight="bold" opacity="${labelProgress}">${pillar.name}</text>`;
+      });
+
+      const radarPath = radarPts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ') + ' Z';
+
+      // Animated rings
+      let rings = '';
+      [0, 1, 2].forEach(i => {
+        const rp = (progress * 2 + i * 0.3) % 1;
+        rings += `<circle cx="${centerX}" cy="${centerY}" r="${50 + rp * 100}" fill="none" stroke="#667eea" stroke-width="2" opacity="${(1 - rp) * 0.5}"/>`;
+      });
+
+      const descOpacity = Math.max(0, (progress - 0.6) * 2.5);
+      const detailOpacity = Math.min(1, (progress - 0.7) * 4);
+
+      g.innerHTML = `
+        <text x="540" y="200" text-anchor="middle" fill="#ffffff" font-size="72" font-weight="bold" opacity="${titleOpacity}">AI Native 五大支柱</text>
+        <text x="540" y="280" text-anchor="middle" fill="#a0aec0" font-size="44" opacity="${titleOpacity}">核心能力雷达图</text>
+        ${grid}
+        ${lines}
+        <path d="${radarPath}" fill="url(#radarGradient)" fill-opacity="0.4" stroke="url(#radarGradient)" stroke-width="4" filter="url(#glow)"/>
+        ${points}
+        ${labels}
+        <circle cx="${centerX}" cy="${centerY}" r="50" fill="#1a1a3e" stroke="#667eea" stroke-width="3"/>
+        <text x="${centerX}" y="${centerY + 15}" text-anchor="middle" fill="#ffffff" font-size="36" font-weight="bold">AI</text>
+        ${rings}
+        <text x="540" y="1500" text-anchor="middle" fill="#e2e8f0" font-size="40" opacity="${descOpacity}">这五大能力相互协作</text>
+        <text x="540" y="1560" text-anchor="middle" fill="#feca57" font-size="44" font-weight="bold" opacity="${descOpacity}">构建真正的 AI Native 应用</text>
+        ${progress > 0.7 ? `
+          <rect x="100" y="1650" width="880" height="200" rx="20" fill="#1a1a3e" opacity="${0.8 * detailOpacity}"/>
+          <text x="540" y="1720" text-anchor="middle" fill="#a0aec0" font-size="32" opacity="${detailOpacity}">记忆 - 上下文感知 | 生成 - 内容创造 | Agent - 自主决策</text>
+          <text x="540" y="1780" text-anchor="middle" fill="#a0aec0" font-size="32" opacity="${detailOpacity}">多模态 - 全感知交互 | 自适应 - 个性化进化</text>
+        ` : ''}
+      `;
+    }
+
+    function renderScene4(progress) {
+      const g = document.getElementById('scene4');
+      const titleOpacity = Math.min(1, progress * 4);
+      const chartProgress = Math.min(1, Math.max(0, (progress - 0.1) * 1.5));
+      const ctaProgress = Math.max(0, (progress - 0.6) * 2.5);
+
+      const chartX = 120, chartY = 400, chartWidth = 840, chartHeight = 700;
+      const maxValue = Math.max(...MARKET_DATA.map(d => d.value));
+
+      const points = MARKET_DATA.map((d, i) => ({
+        x: chartX + (i / (MARKET_DATA.length - 1)) * chartWidth,
+        y: chartY + chartHeight - (d.value / maxValue) * chartHeight,
+        year: d.year,
+        value: d.value
+      }));
+
+      const visiblePoints = points.filter((_, i) => i / points.length <= chartProgress);
+      const curvePath = visiblePoints.length > 1 ? visiblePoints.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ') : '';
+      const areaPath = visiblePoints.length > 1 ? curvePath + ` L ${visiblePoints[visiblePoints.length - 1].x} ${chartY + chartHeight} L ${chartX} ${chartY + chartHeight} Z` : '';
+
+      // Grid lines
+      let gridLines = '';
+      [0.25, 0.5, 0.75, 1].forEach(scale => {
+        gridLines += `
+          <line x1="${chartX}" y1="${chartY + chartHeight * (1 - scale)}" x2="${chartX + chartWidth}" y2="${chartY + chartHeight * (1 - scale)}" stroke="#4a5568" stroke-width="1" stroke-dasharray="5,5" opacity="0.3"/>
+          <text x="${chartX - 15}" y="${chartY + chartHeight * (1 - scale) + 5}" text-anchor="end" fill="#a0aec0" font-size="28">${Math.round(maxValue * scale)}</text>
+        `;
+      });
+
+      // Data points
+      let dataPoints = '', yearLabels = '';
+      visiblePoints.forEach((point, i) => {
+        const isLast = i === visiblePoints.length - 1;
+        dataPoints += `<circle cx="${point.x}" cy="${point.y}" r="${isLast ? 16 : 10}" fill="#0f0f23" stroke="url(#curveGradient)" stroke-width="4"/>`;
+        if (isLast && chartProgress > 0.8) {
+          const pulseR = 25 + Math.sin(progress * 10) * 5;
+          dataPoints += `
+            <circle cx="${point.x}" cy="${point.y}" r="${pulseR}" fill="none" stroke="#ff4081" stroke-width="2" opacity="0.5"/>
+            <text x="${point.x}" y="${point.y - 45}" text-anchor="middle" fill="#ff4081" font-size="36" font-weight="bold" filter="url(#glow)">$${point.value}B</text>
+          `;
+        }
+      });
+
+      points.forEach((point, i) => {
+        yearLabels += `<text x="${point.x}" y="${chartY + chartHeight + 50}" text-anchor="middle" fill="#a0aec0" font-size="32" opacity="${chartProgress > i / points.length ? 1 : 0.3}">${point.year}</text>`;
+      });
+
+      const growthOpacity = chartProgress > 0.5 ? Math.min(1, (chartProgress - 0.5) * 4) : 0;
+
+      g.innerHTML = `
+        <text x="540" y="150" text-anchor="middle" fill="#ffffff" font-size="68" font-weight="bold" opacity="${titleOpacity}">AI Native 市场爆发</text>
+        <text x="540" y="230" text-anchor="middle" fill="#a0aec0" font-size="40" opacity="${titleOpacity}">全球市场规模 (十亿美元)</text>
+        <rect x="${chartX - 20}" y="${chartY - 20}" width="${chartWidth + 40}" height="${chartHeight + 80}" rx="20" fill="#0f0f23" opacity="0.5"/>
+        ${gridLines}
+        <path d="${areaPath}" fill="url(#curveGradient)" fill-opacity="0.3"/>
+        <path d="${curvePath}" fill="none" stroke="url(#curveGradient)" stroke-width="6" stroke-linecap="round" filter="url(#glow)"/>
+        ${dataPoints}
+        ${yearLabels}
+        ${chartProgress > 0.5 ? `
+          <text x="${chartX + chartWidth - 100}" y="${chartY + 80}" text-anchor="middle" fill="#48bb78" font-size="56" font-weight="bold" filter="url(#glow)" opacity="${growthOpacity}">↑ 56x</text>
+          <text x="${chartX + chartWidth - 100}" y="${chartY + 130}" text-anchor="middle" fill="#48bb78" font-size="32" opacity="${growthOpacity}">增长</text>
+        ` : ''}
+
+        <!-- CTA -->
+        <g opacity="${ctaProgress}">
+          <ellipse cx="540" cy="1550" rx="${300 + Math.sin(progress * 8) * 20}" ry="${100 + Math.sin(progress * 8) * 10}" fill="#ff4081" opacity="0.15" filter="url(#strongGlow)"/>
+          <text x="540" y="1450" text-anchor="middle" fill="#ffffff" font-size="48">你准备好拥抱 AI Native 了吗？</text>
+          <rect x="240" y="1500" width="600" height="120" rx="60" fill="url(#curveGradient)" filter="url(#glow)"/>
+          <text x="540" y="1580" text-anchor="middle" fill="#ffffff" font-size="56" font-weight="bold">评论区告诉我！</text>
+          <text x="${320}" y="${1700 + Math.sin(progress * 10) * 10}" text-anchor="middle" fill="#feca57" font-size="60" opacity="${0.6 + Math.sin(progress * 8) * 0.4}">👇</text>
+          <text x="540" y="${1700 + Math.sin(progress * 10 + 1) * 10}" text-anchor="middle" fill="#feca57" font-size="60" opacity="${0.6 + Math.sin(progress * 8 + 1) * 0.4}">👇</text>
+          <text x="${760}" y="${1700 + Math.sin(progress * 10 + 2) * 10}" text-anchor="middle" fill="#feca57" font-size="60" opacity="${0.6 + Math.sin(progress * 8 + 2) * 0.4}">👇</text>
+          <text x="540" y="1820" text-anchor="middle" fill="#a0aec0" font-size="36">关注 + 点赞，获取更多 AI 干货！</text>
+        </g>
+      `;
+    }
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
