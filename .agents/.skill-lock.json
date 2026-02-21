@@ -1,0 +1,15 @@
+{
+  "version": 3,
+  "skills": {
+    "baoyu-post-to-wechat": {
+      "source": "vegetapn/writing-assistant-skill",
+      "sourceType": "github",
+      "sourceUrl": "https://github.com/vegetapn/writing-assistant-skill.git",
+      "skillPath": "dependencies/baoyu-post-to-wechat/SKILL.md",
+      "skillFolderHash": "151c3356abc47c81ecfed1104bc9ab582644a4e9",
+      "installedAt": "2026-02-21T07:26:00.000Z",
+      "updatedAt": "2026-02-21T07:26:00.000Z"
+    }
+  },
+  "dismissed": {}
+}
